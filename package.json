@@ -1,0 +1,1 @@
+{"name":"nova-backend","version":"1.1.0","type":"module","engines":{"node":">=18"},"scripts":{"start":"node server.js","test":"node test/smoke.mjs"}}
