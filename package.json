@@ -1,0 +1,14 @@
+{
+  "name": "nova-ai-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend NOVA AI sebagai Vercel Serverless Functions (Gemini)",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "dev": "node scripts/dev-server.mjs"
+  }
+}
