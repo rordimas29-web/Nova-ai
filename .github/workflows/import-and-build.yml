@@ -1,0 +1,100 @@
+name: Import NOVA ZIP and Build APK
+
+on:
+  push:
+    paths:
+      - "nova-ai.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nova-zip-import
+  cancel-in-progress: false
+
+jobs:
+  import-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract and copy project files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -f "nova-ai.zip" ]; then
+            echo "::error::File nova-ai.zip tidak ditemukan di root repository."
+            exit 1
+          fi
+
+          mkdir -p _nova_import
+          unzip -q nova-ai.zip -d _nova_import
+
+          # ZIP versi ini memiliki folder pembungkus "nova-ai/".
+          if [ -d "_nova_import/nova-ai" ]; then
+            SRC="_nova_import/nova-ai"
+          else
+            SRC="_nova_import"
+          fi
+
+          if [ ! -f "$SRC/package.json" ] || [ ! -d "$SRC/android" ] || [ ! -d "$SRC/api" ] || [ ! -d "$SRC/lib" ]; then
+            echo "::error::Struktur ZIP tidak sesuai. Diperlukan package.json, android/, api/, dan lib/."
+            find _nova_import -maxdepth 3 -type f | head -80
+            exit 1
+          fi
+
+          # Salin isi proyek ke root repo. File workflow import ini tetap ada;
+          # workflow build/smoke dari ZIP akan ikut diperbarui.
+          cp -a "$SRC"/. .
+          rm -rf _nova_import
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run backend tests
+        run: npm test
+
+      - name: Commit imported project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan file hasil ekstrak."
+          else
+            git commit -m "Import NOVA AI project from nova-ai.zip"
+            git push
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: gradle -p android assembleDebug
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NOVA-AI.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-AI-apk
+          path: NOVA-AI.apk
+          if-no-files-found: error
